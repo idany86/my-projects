@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global RTL base */
+* {
+  direction: rtl;
+  text-align: right;
+}
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track { background: #f1f5f9; }
+::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+
+/* Shift type badge colors */
+.shift-bokker    { background: #dbeafe; color: #1e40af; }
+.shift-tzohorayim { background: #fef9c3; color: #713f12; }
+.shift-layla     { background: #dcfce7; color: #14532d; }
+.shift-mituemes  { background: #e0f2fe; color: #0c4a6e; }
+.shift-koors     { background: #fce7f3; color: #831843; }
+.shift-tagbur    { background: #fde8d8; color: #7c2d12; }
+.shift-mifkada   { background: #ddf4ff; color: #003d6f; }
+.shift-sikhun    { background: #fee2e2; color: #7f1d1d; }
+.shift-pagra     { background: #f1f5f9; color: #64748b; }
+.shift-khsh      { background: #f0fdf4; color: #166534; }
+.shift-ishi      { background: #f5f3ff; color: #4c1d95; }
+.shift-makhala   { background: #fff1f2; color: #881337; }
+
+/* Manual override indicator */
+.is-manual       { border: 2px solid #f59e0b !important; }
+.is-safety-warn  { border: 2px solid #dc2626 !important; }
+
+/* Animate generate button */
+@keyframes pulse-slow {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.7; }
+}
+.animate-pulse-slow { animation: pulse-slow 1.5s ease-in-out infinite; }

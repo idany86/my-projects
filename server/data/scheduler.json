@@ -1,0 +1,754 @@
+{
+  "employees": [
+    {
+      "id": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+      "name": "יניב ושדי",
+      "team": "detectives",
+      "active": true,
+      "displayOrder": 1,
+      "constraints": []
+    },
+    {
+      "id": "206fe1aa-4010-4bff-b23e-36debb09140f",
+      "name": "יאיר אלון",
+      "team": "detectives",
+      "active": true,
+      "displayOrder": 2,
+      "constraints": []
+    },
+    {
+      "id": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+      "name": "ניר וייצמן",
+      "team": "detectives",
+      "active": true,
+      "displayOrder": 3,
+      "constraints": []
+    },
+    {
+      "id": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+      "name": "יאסו ניסן",
+      "team": "detectives",
+      "active": true,
+      "displayOrder": 4,
+      "constraints": []
+    },
+    {
+      "id": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+      "name": "סימני גטנט",
+      "team": "detectives",
+      "active": true,
+      "displayOrder": 5,
+      "constraints": []
+    },
+    {
+      "id": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+      "name": "דני בהרני",
+      "team": "detectives",
+      "active": true,
+      "displayOrder": 6,
+      "constraints": []
+    },
+    {
+      "id": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+      "name": "סהלו רפי",
+      "team": "detectives",
+      "active": true,
+      "displayOrder": 7,
+      "constraints": []
+    },
+    {
+      "id": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+      "name": "עודד מזרחי",
+      "team": "morning",
+      "active": true,
+      "displayOrder": 8,
+      "constraints": []
+    },
+    {
+      "id": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+      "name": "אילת מזרחי",
+      "team": "morning",
+      "active": true,
+      "displayOrder": 9,
+      "constraints": []
+    },
+    {
+      "id": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+      "name": "תאיר אברהם",
+      "team": "morning",
+      "active": true,
+      "displayOrder": 10,
+      "constraints": []
+    },
+    {
+      "id": "5d808841-0914-4f19-b9fb-1a400a297a51",
+      "name": "ברוך סבתו",
+      "team": "morning",
+      "active": true,
+      "displayOrder": 11,
+      "constraints": []
+    }
+  ],
+  "schedules": [
+    {
+      "id": "a4472683-25e2-4345-bbe3-fe3fd674ae20",
+      "weekStart": "2026-03-29",
+      "weekEnd": "2026-04-04",
+      "days": [
+        {
+          "date": "2026-03-29",
+          "dayOfWeek": 0,
+          "assignments": [
+            {
+              "employeeId": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5d808841-0914-4f19-b9fb-1a400a297a51",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+              "shift": "צהריים",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+              "shift": "לילה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "206fe1aa-4010-4bff-b23e-36debb09140f",
+              "shift": "מתואמת",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            }
+          ],
+          "onCallEmployeeIds": [
+            "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+            "5123dfae-6e12-451d-8cfe-c730dabafaab"
+          ],
+          "notes": "",
+          "other": ""
+        },
+        {
+          "date": "2026-03-30",
+          "dayOfWeek": 1,
+          "assignments": [
+            {
+              "employeeId": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5d808841-0914-4f19-b9fb-1a400a297a51",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+              "shift": "צהריים",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+              "shift": "לילה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "206fe1aa-4010-4bff-b23e-36debb09140f",
+              "shift": "מתואמת",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            }
+          ],
+          "onCallEmployeeIds": [
+            "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+            "dff01ad2-5b27-47c7-ab13-8d24aefea718"
+          ],
+          "notes": "",
+          "other": ""
+        },
+        {
+          "date": "2026-03-31",
+          "dayOfWeek": 2,
+          "assignments": [
+            {
+              "employeeId": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5d808841-0914-4f19-b9fb-1a400a297a51",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+              "shift": "צהריים",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+              "shift": "לילה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+              "shift": "מתואמת",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "206fe1aa-4010-4bff-b23e-36debb09140f",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            }
+          ],
+          "onCallEmployeeIds": [
+            "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+            "5123dfae-6e12-451d-8cfe-c730dabafaab"
+          ],
+          "notes": "",
+          "other": ""
+        },
+        {
+          "date": "2026-04-01",
+          "dayOfWeek": 3,
+          "assignments": [
+            {
+              "employeeId": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5d808841-0914-4f19-b9fb-1a400a297a51",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+              "shift": "צהריים",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "206fe1aa-4010-4bff-b23e-36debb09140f",
+              "shift": "לילה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+              "shift": "מתואמת",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            }
+          ],
+          "onCallEmployeeIds": [
+            "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+            "206fe1aa-4010-4bff-b23e-36debb09140f"
+          ],
+          "notes": "",
+          "other": ""
+        },
+        {
+          "date": "2026-04-02",
+          "dayOfWeek": 4,
+          "assignments": [
+            {
+              "employeeId": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5d808841-0914-4f19-b9fb-1a400a297a51",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+              "shift": "בוקר",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+              "shift": "צהריים",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+              "shift": "לילה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+              "shift": "מתואמת",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": true
+            },
+            {
+              "employeeId": "206fe1aa-4010-4bff-b23e-36debb09140f",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            }
+          ],
+          "onCallEmployeeIds": [
+            "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+            "6eaad5de-0bb2-4a2b-8b96-c665306587e5"
+          ],
+          "notes": "",
+          "other": ""
+        },
+        {
+          "date": "2026-04-03",
+          "dayOfWeek": 5,
+          "assignments": [
+            {
+              "employeeId": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5d808841-0914-4f19-b9fb-1a400a297a51",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "206fe1aa-4010-4bff-b23e-36debb09140f",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            }
+          ],
+          "onCallEmployeeIds": [],
+          "notes": "",
+          "other": ""
+        },
+        {
+          "date": "2026-04-04",
+          "dayOfWeek": 6,
+          "assignments": [
+            {
+              "employeeId": "7b28fb7e-5edd-4582-9969-7c159a89b903",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "c1df0f34-28f3-4b58-b501-2f779d9c1122",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "7ad1f8ea-bd0a-451b-8bc4-70d38b0b093d",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5d808841-0914-4f19-b9fb-1a400a297a51",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "e90156e6-5eb3-43ca-9267-cbfff3c9d395",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "206fe1aa-4010-4bff-b23e-36debb09140f",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "b20afa03-31a9-4c2f-b7d0-711f8e41b6a4",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "5123dfae-6e12-451d-8cfe-c730dabafaab",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "dff01ad2-5b27-47c7-ab13-8d24aefea718",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "6eaad5de-0bb2-4a2b-8b96-c665306587e5",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            },
+            {
+              "employeeId": "9baa14b4-2720-4cd5-8c2b-e850318167b1",
+              "shift": "פגרה",
+              "isManual": false,
+              "safetyWarning": false,
+              "isOnCall": false
+            }
+          ],
+          "onCallEmployeeIds": [],
+          "notes": "",
+          "other": ""
+        }
+      ],
+      "conflicts": [
+        {
+          "id": "67735a02-2f06-487e-98d7-71af8b9325ad",
+          "severity": "warning",
+          "type": "on_call_invalid",
+          "affectedEmployeeIds": [],
+          "affectedDates": [
+            "2026-04-03"
+          ],
+          "message": "לא ניתן לשבץ 2 כוננים ב-שישי – נמצאו רק 0"
+        },
+        {
+          "id": "173c3d64-cec2-4f13-b42e-85c7465f0270",
+          "severity": "warning",
+          "type": "on_call_invalid",
+          "affectedEmployeeIds": [],
+          "affectedDates": [
+            "2026-04-04"
+          ],
+          "message": "לא ניתן לשבץ 2 כוננים ב-שבת – נמצאו רק 0"
+        }
+      ],
+      "status": "draft",
+      "generatedAt": "2026-03-29T08:11:08.079Z"
+    }
+  ],
+  "requirements": [
+    {
+      "weekStart": "2026-03-29",
+      "minBokker": 1,
+      "minTzohorayim": 1,
+      "minLayla": 1,
+      "minMituemes": 1,
+      "dayNotes": {},
+      "dayOther": {},
+      "id": "ab92f760-9405-46ef-b68c-551920826e1e"
+    }
+  ]
+}
