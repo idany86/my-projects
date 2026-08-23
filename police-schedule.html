@@ -324,200 +324,142 @@ async function exportWord(allEmps, matrix, standby, notes, dates) {
   URL.revokeObjectURL(url);
 }
 
-// ── GOOGLE AUTH + DRIVE SYNC ───────────────────────────────────────────────
-const DRIVE_FILE_NAME = 'schedule-state.json';
-const OAUTH_SCOPE     = 'https://www.googleapis.com/auth/drive.appdata openid email profile';
-const CLIENT_ID_KEY   = 'schedApp.googleClientId';
-const STATE_VERSION   = 1;
+// ── SUPABASE AUTH + CLOUD SYNC ─────────────────────────────────────────────
+// לפרודקשן קבועה: מלא את שני הקבועים למטה בערכי הפרויקט שלך והפץ את הקובץ.
+// אם נשארים ריקים — משתמש הראשון (אתה) יראה מסך הגדרה חד־פעמי ששומר ל־localStorage.
+const SUPABASE_URL_BAKED = '';
+const SUPABASE_KEY_BAKED = '';
 
-function loadGis() {
-  if (window.__gisLoading) return window.__gisLoading;
-  window.__gisLoading = new Promise((resolve, reject) => {
-    if (window.google?.accounts?.oauth2) return resolve();
+const SUPABASE_URL_LS_KEY = 'schedApp.supabaseUrl';
+const SUPABASE_KEY_LS_KEY = 'schedApp.supabaseKey';
+const STATE_TABLE         = 'user_state';
+const STATE_VERSION       = 1;
+
+function resolveSupabaseConfig() {
+  const url = SUPABASE_URL_BAKED || localStorage.getItem(SUPABASE_URL_LS_KEY) || '';
+  const key = SUPABASE_KEY_BAKED || localStorage.getItem(SUPABASE_KEY_LS_KEY) || '';
+  return {
+    url, key,
+    isConfigured: !!(url && key),
+    isBaked: !!(SUPABASE_URL_BAKED && SUPABASE_KEY_BAKED),
+  };
+}
+
+function loadSupabaseSdk() {
+  if (window.__supaLoading) return window.__supaLoading;
+  window.__supaLoading = new Promise((resolve, reject) => {
+    if (window.supabase?.createClient) return resolve();
     const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client';
-    s.async = true; s.defer = true;
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    s.async = true;
     s.onload = () => {
       const t0 = Date.now();
       (function wait(){
-        if (window.google?.accounts?.oauth2) return resolve();
-        if (Date.now()-t0 > 5000) return reject(new Error('ספריית Google נטענה אך לא אותחלה'));
+        if (window.supabase?.createClient) return resolve();
+        if (Date.now()-t0 > 5000) return reject(new Error('Supabase SDK נטענה אך לא אותחלה'));
         setTimeout(wait, 50);
       })();
     };
-    s.onerror = () => reject(new Error('כישלון בטעינת Google Identity Services (בדוק חיבור לאינטרנט)'));
+    s.onerror = () => reject(new Error('כישלון בטעינת Supabase SDK (בדוק חיבור לאינטרנט)'));
     document.head.appendChild(s);
   });
-  return window.__gisLoading;
+  return window.__supaLoading;
 }
 
-function useGoogleAuth() {
-  const [clientId, setClientIdState] = useState(() => localStorage.getItem(CLIENT_ID_KEY) || '');
-  const [gisReady, setGisReady]      = useState(false);
-  const [accessToken, setAccessToken] = useState(null);
-  const [tokenExpiresAt, setTokenExpiresAt] = useState(0);
-  const [userEmail, setUserEmail]    = useState(null);
-  const [authError, setAuthError]    = useState(null);
-  const tokenClientRef = React.useRef(null);
-  const pendingRef     = React.useRef(null);
+function useSupabase() {
+  const [config, setConfigState] = useState(resolveSupabaseConfig());
+  const [sdkReady, setSdkReady]  = useState(false);
+  const [client, setClient]      = useState(null);
+  const [user, setUser]          = useState(null);
+  const [authError, setAuthError]= useState(null);
+  const [statusMsg, setStatusMsg]= useState(null);
 
   React.useEffect(() => {
-    loadGis().then(() => setGisReady(true)).catch(e => setAuthError(e.message));
+    loadSupabaseSdk().then(() => setSdkReady(true)).catch(e => setAuthError(e.message));
   }, []);
 
   React.useEffect(() => {
-    if (!gisReady || !clientId) { tokenClientRef.current = null; return; }
+    if (!sdkReady || !config.isConfigured) { setClient(null); setUser(null); return; }
+    let c;
     try {
-      tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: OAUTH_SCOPE,
-        callback: (resp) => {
-          const pending = pendingRef.current;
-          pendingRef.current = null;
-          if (resp.error) {
-            const msg = resp.error_description || resp.error;
-            setAuthError(msg);
-            if (pending) pending.reject(new Error(msg));
-            return;
-          }
-          const expMs = Date.now() + Math.max(0, (resp.expires_in - 60)) * 1000;
-          setAccessToken(resp.access_token);
-          setTokenExpiresAt(expMs);
-          setAuthError(null);
-          fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-            headers: { Authorization: `Bearer ${resp.access_token}` }
-          }).then(r => r.ok ? r.json() : null)
-            .then(u => { if (u?.email) setUserEmail(u.email); })
-            .catch(()=>{});
-          if (pending) pending.resolve(resp.access_token);
-        },
-        error_callback: (err) => {
-          const pending = pendingRef.current;
-          pendingRef.current = null;
-          const msg = err?.message || err?.type || 'שגיאת הרשאה מגוגל';
-          setAuthError(msg);
-          if (pending) pending.reject(new Error(msg));
-        }
+      c = window.supabase.createClient(config.url, config.key, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }
       });
     } catch(e) {
-      setAuthError('שגיאה באתחול Google: ' + e.message);
+      setAuthError('שגיאה באתחול Supabase: ' + e.message);
+      return;
     }
-  }, [gisReady, clientId]);
-
-  function saveClientId(id) {
-    const trimmed = (id||'').trim();
-    localStorage.setItem(CLIENT_ID_KEY, trimmed);
-    setClientIdState(trimmed);
-    setAccessToken(null);
-    setUserEmail(null);
-    setTokenExpiresAt(0);
-    setAuthError(null);
-  }
-
-  function requestToken(prompt) {
-    return new Promise((resolve, reject) => {
-      if (!tokenClientRef.current) return reject(new Error('הלקוח עדיין לא מוכן. ודא שהוזן Client ID תקין.'));
-      pendingRef.current = { resolve, reject };
-      try {
-        tokenClientRef.current.requestAccessToken({ prompt });
-      } catch(e) {
-        pendingRef.current = null;
-        reject(e);
-      }
+    setClient(c);
+    c.auth.getSession().then(({data, error}) => {
+      if (error) setAuthError(error.message);
+      setUser(data.session?.user || null);
     });
+    const sub = c.auth.onAuthStateChange((event, sess) => {
+      setUser(sess?.user || null);
+      if (event === 'SIGNED_IN') { setStatusMsg(null); setAuthError(null); }
+    });
+    return () => { try { sub?.data?.subscription?.unsubscribe(); } catch(e){} };
+  }, [sdkReady, config.url, config.key]);
+
+  function saveConfig(url, key) {
+    const u = (url||'').trim(), k = (key||'').trim();
+    localStorage.setItem(SUPABASE_URL_LS_KEY, u);
+    localStorage.setItem(SUPABASE_KEY_LS_KEY, k);
+    setConfigState(resolveSupabaseConfig());
+    setAuthError(null); setStatusMsg(null);
   }
 
-  function signIn() {
-    setAuthError(null);
-    if (!clientId) { setAuthError('נדרש Google OAuth Client ID.'); return; }
-    if (!gisReady) { setAuthError('טוען את ספריית Google...'); return; }
-    requestToken(userEmail ? '' : 'consent').catch(e => setAuthError(e.message));
+  function clearConfig() {
+    localStorage.removeItem(SUPABASE_URL_LS_KEY);
+    localStorage.removeItem(SUPABASE_KEY_LS_KEY);
+    setConfigState(resolveSupabaseConfig());
   }
 
-  function signOut() {
-    if (accessToken && window.google?.accounts?.oauth2) {
-      try { window.google.accounts.oauth2.revoke(accessToken, () => {}); } catch(e){}
+  async function sendMagicLink(email) {
+    if (!client) { setAuthError('הלקוח לא מוכן'); return; }
+    setAuthError(null); setStatusMsg(null);
+    const clean = (email||'').trim();
+    if (!clean || !clean.includes('@')) { setAuthError('כתובת מייל לא תקינה'); return; }
+    try {
+      const { error } = await client.auth.signInWithOtp({
+        email: clean,
+        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+      });
+      if (error) { setAuthError(error.message); return; }
+      setStatusMsg(`נשלח מייל התחברות ל־${clean}. פתח אותו ולחץ על הקישור כדי להיכנס.`);
+    } catch(e) {
+      setAuthError(e.message);
     }
-    setAccessToken(null);
-    setUserEmail(null);
-    setTokenExpiresAt(0);
-    pendingRef.current = null;
   }
 
-  async function ensureFreshToken() {
-    if (accessToken && Date.now() < tokenExpiresAt) return accessToken;
-    return requestToken('');
+  async function signOut() {
+    if (!client) return;
+    try { await client.auth.signOut(); } catch(e){}
+    setUser(null);
   }
 
-  return { clientId, saveClientId, gisReady, signIn, signOut, accessToken, userEmail, authError, ensureFreshToken };
+  return { config, saveConfig, clearConfig, sdkReady, client, user, authError, statusMsg, sendMagicLink, signOut };
 }
 
-// ── DRIVE APPDATA HELPERS ──────────────────────────────────────────────────
-async function driveFetch(url, options, getToken) {
-  let token = await getToken();
-  let resp = await fetch(url, { ...options, headers: { ...(options.headers||{}), Authorization: `Bearer ${token}` } });
-  if (resp.status === 401) {
-    token = await getToken();
-    resp = await fetch(url, { ...options, headers: { ...(options.headers||{}), Authorization: `Bearer ${token}` } });
-  }
-  if (!resp.ok) {
-    const body = await resp.text().catch(()=>'') ;
-    throw new Error(`Drive API ${resp.status}: ${body.slice(0,180)}`);
-  }
-  return resp;
+// ── USER STATE STORAGE (Supabase user_state table) ─────────────────────────
+async function loadUserState(client, userId) {
+  const { data, error } = await client
+    .from(STATE_TABLE)
+    .select('data')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.data || null;
 }
 
-async function driveFindStateFile(getToken) {
-  const q = encodeURIComponent(`name = '${DRIVE_FILE_NAME}' and trashed = false`);
-  const r = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)`,
-    { method: 'GET' }, getToken
-  );
-  const data = await r.json();
-  return (data.files && data.files[0]) || null;
-}
-
-async function driveLoadState(getToken) {
-  const file = await driveFindStateFile(getToken);
-  if (!file) return null;
-  const r = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`,
-    { method: 'GET' }, getToken
-  );
-  const data = await r.json();
-  return { fileId: file.id, data };
-}
-
-async function driveCreateStateFile(getToken, stateObj) {
-  const metadata = { name: DRIVE_FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' };
-  const boundary = '----schedApp' + Math.random().toString(36).slice(2);
-  const body =
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    JSON.stringify(metadata) + `\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    JSON.stringify(stateObj) + `\r\n` +
-    `--${boundary}--`;
-  const r = await driveFetch(
-    `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id`,
-    { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body },
-    getToken
-  );
-  return (await r.json()).id;
-}
-
-async function driveUpdateStateFile(getToken, fileId, stateObj) {
-  await driveFetch(
-    `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
-    { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(stateObj) },
-    getToken
-  );
-}
-
-async function driveSaveState(getToken, fileId, stateObj) {
-  if (fileId) { await driveUpdateStateFile(getToken, fileId, stateObj); return fileId; }
-  return driveCreateStateFile(getToken, stateObj);
+async function saveUserState(client, userId, stateObj) {
+  const { error } = await client
+    .from(STATE_TABLE)
+    .upsert(
+      { user_id: userId, data: stateObj, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    );
+  if (error) throw new Error(error.message);
 }
 
 // ── COMPONENTS ─────────────────────────────────────────────────────────────
@@ -760,10 +702,25 @@ function Legend() {
 }
 
 // ── AUTH BAR ───────────────────────────────────────────────────────────────
-function AuthBar({auth, syncState}) {
-  const [cidInput, setCidInput] = useState(auth.clientId);
-  const [showHelp, setShowHelp] = useState(false);
-  React.useEffect(() => { setCidInput(auth.clientId); }, [auth.clientId]);
+const SETUP_SQL = `create table user_state (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table user_state enable row level security;
+create policy "own read"   on user_state for select using (auth.uid() = user_id);
+create policy "own insert" on user_state for insert with check (auth.uid() = user_id);
+create policy "own update" on user_state for update using (auth.uid() = user_id);`;
+
+function AuthBar({supa, syncState}) {
+  const [emailInput, setEmailInput] = useState('');
+  const [urlInput, setUrlInput]     = useState(supa.config.url);
+  const [keyInput, setKeyInput]     = useState(supa.config.key);
+  const [showSetupHelp, setShowSetupHelp] = useState(false);
+
+  React.useEffect(() => {
+    setUrlInput(supa.config.url); setKeyInput(supa.config.key);
+  }, [supa.config.url, supa.config.key]);
 
   const badgeText =
     syncState.status==='saving'  ? '⏳ שומר...' :
@@ -776,77 +733,133 @@ function AuthBar({auth, syncState}) {
     syncState.status==='loading' ? 'bg-blue-100 text-blue-800' :
                                     'bg-emerald-100 text-emerald-800';
 
-  return (
-    <div className="bg-white rounded-xl shadow-md mb-5 p-4">
-      {!auth.accessToken ? (
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold text-gray-800 text-sm">☁ חיבור לחשבון Google (סנכרון אישי בין דפדפנים)</span>
-            <button type="button" onClick={()=>setShowHelp(s=>!s)}
-              className="text-xs text-blue-600 hover:underline">
-              {showHelp?'הסתר הנחיות':'איך משיגים Client ID?'}
-            </button>
+  // ── CASE A: לא מוגדר עדיין — מסך הקמה חד־פעמי לאדמין ──
+  if (!supa.config.isConfigured) {
+    return (
+      <div className="bg-white rounded-xl shadow-md mb-5 p-4 border-2 border-amber-300">
+        <div className="flex items-center gap-3 mb-2">
+          <span className="text-xl">⚙</span>
+          <span className="font-bold text-gray-800">הגדרה ראשונית — לאדמין ההקמה בלבד</span>
+        </div>
+        <p className="text-sm text-gray-600 mb-3">
+          כדי שהמערכת תעבוד, נדרש להזין פעם אחת את פרטי פרויקט ה־Supabase (חינמי). לאחר מכן — כל בלש שיפתח את הכתובת פשוט מזין את המייל שלו וייכנס בקישור, והנתונים שלו יישמרו בענן על שמו.
+        </p>
+        <button type="button" onClick={()=>setShowSetupHelp(s=>!s)}
+          className="text-sm text-blue-600 hover:underline mb-3">
+          {showSetupHelp?'הסתר הנחיות הקמה מלאות':'איך מקימים פרויקט Supabase? (הנחיות שלב־שלב)'}
+        </button>
+        {showSetupHelp && (
+          <div className="bg-blue-50 border border-blue-200 rounded p-3 text-xs text-blue-900 leading-relaxed space-y-2 mb-3">
+            <div><strong>1.</strong> הירשם ל־<a href="https://supabase.com" target="_blank" rel="noreferrer" className="underline">supabase.com</a> (חינם, לא נדרשת אמצעי תשלום).</div>
+            <div><strong>2.</strong> New Project ← Region: eu-central-1 (הכי קרוב לישראל) ← קבע סיסמת DB חזקה ← המתן ~2 דקות להקמה.</div>
+            <div><strong>3.</strong> Settings ← API ← העתק את <em>Project URL</em> ואת <em>anon public</em> key.</div>
+            <div><strong>4.</strong> SQL Editor ← New Query ← הדבק והרץ את הקוד הבא ליצירת טבלה + הגנת RLS:</div>
+            <pre dir="ltr" style={{textAlign:'left',fontSize:'11px',background:'#fff',padding:'8px',borderRadius:4,overflow:'auto',border:'1px solid #cbd5e0',whiteSpace:'pre-wrap'}}>{SETUP_SQL}</pre>
+            <div><strong>5.</strong> Authentication ← URL Configuration ← הוסף את כתובת האתר תחת <em>Site URL</em> וגם תחת <em>Redirect URLs</em>.</div>
+            <div><strong>6.</strong> Authentication ← Providers ← Email מופעל כברירת מחדל (Magic Link מובנה — אין צורך בסיסמאות).</div>
+            <div><strong>7.</strong> הדבק כאן למטה את ה־URL וה־Key ← "שמור והמשך".</div>
+            <div className="pt-2 border-t border-blue-300"><strong>🚀 לפרודקשן קבועה:</strong> ערוך את הקובץ, החלף את <code>SUPABASE_URL_BAKED</code> ו־<code>SUPABASE_KEY_BAKED</code> בתחילת ה־script בערכים האמיתיים, ואז כל משתמש שיפתח את הכתובת <em>לא</em> יראה את מסך ההגדרה הזה בכלל.</div>
           </div>
-          {showHelp && (
-            <div className="bg-blue-50 border border-blue-200 rounded p-3 text-xs text-blue-900 leading-relaxed space-y-1">
-              <div><strong>1.</strong> הכנס ל־<a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer" className="underline">Google Cloud Console</a> וצור פרויקט חדש.</div>
-              <div><strong>2.</strong> APIs & Services ← Library ← חפש "Google Drive API" ← Enable.</div>
-              <div><strong>3.</strong> OAuth consent screen ← בחר External ← מלא פרטים בסיסיים ← הוסף את כתובת ה־Gmail שלך תחת Test Users.</div>
-              <div><strong>4.</strong> Credentials ← Create Credentials ← OAuth 2.0 Client ID ← Application type: Web application.</div>
-              <div><strong>5.</strong> תחת <em>Authorized JavaScript origins</em> הוסף את ה־origin של האתר בו הקובץ מתארח (למשל <code>https://myapp.netlify.app</code> — <u>ללא</u> slash בסוף).</div>
-              <div><strong>6.</strong> לחץ Create → העתק את ה־Client ID (מסתיים ב־<code>.apps.googleusercontent.com</code>) → הדבק כאן:</div>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <input value={cidInput}
-              onChange={e=>setCidInput(e.target.value)}
-              placeholder="123456789-xxxxx.apps.googleusercontent.com"
-              dir="ltr"
-              className="flex-1 border rounded px-3 py-2 text-sm" style={{minWidth:'340px',fontFamily:'monospace'}}/>
-            <button onClick={()=>auth.saveClientId(cidInput)}
-              disabled={!cidInput.trim() || cidInput.trim()===auth.clientId}
-              className="bg-gray-600 text-white px-4 py-2 rounded text-sm hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed">
-              שמור Client ID
+        )}
+        <div className="space-y-2">
+          <input value={urlInput} onChange={e=>setUrlInput(e.target.value)}
+            placeholder="Project URL — https://xxxxxxxxxxxx.supabase.co"
+            dir="ltr"
+            className="w-full border rounded px-3 py-2 text-sm" style={{fontFamily:'monospace'}}/>
+          <textarea value={keyInput} onChange={e=>setKeyInput(e.target.value)}
+            placeholder="anon public key (JWT ארוך שמתחיל ב־eyJ...)"
+            dir="ltr" rows={2}
+            className="w-full border rounded px-3 py-2 text-sm" style={{fontFamily:'monospace'}}/>
+          <div className="flex gap-2 items-center">
+            <button onClick={()=>supa.saveConfig(urlInput, keyInput)}
+              disabled={!urlInput.trim() || !keyInput.trim()}
+              className="bg-blue-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-40">
+              שמור והמשך
             </button>
-            <button onClick={auth.signIn}
-              disabled={!auth.clientId || !auth.gisReady}
-              className="bg-blue-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed">
-              🔐 התחבר עם Google
-            </button>
-          </div>
-          {!auth.gisReady && !auth.authError && (
-            <div className="text-xs text-gray-500">טוען את ספריית Google Identity...</div>
-          )}
-          {auth.authError && (
-            <div className="text-sm text-red-800 bg-red-50 border border-red-300 rounded px-3 py-2" dir="ltr" style={{textAlign:'right'}}>
-              <span dir="rtl">שגיאה: </span>{auth.authError}
-            </div>
-          )}
-          <div className="text-xs text-gray-500">
-            * ללא חיבור, הנתונים יאבדו עם רענון הדף. חיבור לחשבון Google שומר הכל בתיקייה פרטית ב־Drive שלך (<code>appDataFolder</code>) — לא נראית בממשק Drive הרגיל, נגישה רק מהאפליקציה.
+            {!supa.sdkReady && !supa.authError && (
+              <span className="text-xs text-gray-500">טוען את ספריית Supabase...</span>
+            )}
+            {supa.authError && (
+              <span className="text-sm text-red-800 flex-1" dir="ltr" style={{textAlign:'right'}}>{supa.authError}</span>
+            )}
           </div>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-emerald-600 text-lg">☁</span>
-            <div className="text-sm">
-              <span className="text-gray-500">מחובר כ־</span>
-              <strong className="text-gray-800">{auth.userEmail || '(טוען...)'}</strong>
-            </div>
-          </div>
-          <div className={`text-xs px-2 py-1 rounded ${badgeClass}`}>{badgeText}</div>
-          {syncState.status==='error' && syncState.error && (
-            <div className="text-xs text-red-700 flex-1" title={syncState.error} dir="ltr" style={{textAlign:'right'}}>
-              {syncState.error}
-            </div>
-          )}
-          <button onClick={auth.signOut}
-            className="ml-auto bg-gray-200 text-gray-800 px-3 py-1.5 rounded text-sm hover:bg-gray-300">
-            התנתק
+      </div>
+    );
+  }
+
+  // ── CASE B: מוגדר אך המשתמש לא מחובר — Magic Link ──
+  if (!supa.user) {
+    return (
+      <div className="bg-white rounded-xl shadow-md mb-5 p-4">
+        <div className="flex items-center gap-3 mb-2">
+          <span className="text-xl">✉</span>
+          <span className="font-bold text-gray-800">התחברות למערכת</span>
+        </div>
+        <p className="text-xs text-gray-600 mb-3">
+          הזן את כתובת המייל שלך → נשלח לך קישור התחברות במייל → לחץ עליו → נכנסת. אין סיסמאות. הנתונים שלך יישמרו בענן על שמך ויעברו איתך לכל דפדפן שאיתו תיכנס.
+        </p>
+        <div className="flex gap-2">
+          <input value={emailInput} onChange={e=>setEmailInput(e.target.value)}
+            placeholder="your.email@example.com"
+            type="email" dir="ltr"
+            onKeyDown={e=>e.key==='Enter' && emailInput.trim() && supa.client && supa.sendMagicLink(emailInput)}
+            className="flex-1 border rounded px-3 py-2 text-sm" style={{minWidth:'280px'}}/>
+          <button onClick={()=>supa.sendMagicLink(emailInput)}
+            disabled={!emailInput.trim() || !supa.client}
+            className="bg-blue-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed">
+            ✉ שלח קישור התחברות
           </button>
         </div>
-      )}
+        {!supa.sdkReady && !supa.authError && (
+          <div className="text-xs text-gray-500 mt-2">טוען את ספריית Supabase...</div>
+        )}
+        {supa.statusMsg && (
+          <div className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-300 rounded px-3 py-2 mt-3">
+            ✓ {supa.statusMsg}
+          </div>
+        )}
+        {supa.authError && (
+          <div className="text-sm text-red-800 bg-red-50 border border-red-300 rounded px-3 py-2 mt-3" dir="ltr" style={{textAlign:'right'}}>
+            <span dir="rtl">שגיאה: </span>{supa.authError}
+          </div>
+        )}
+        {!supa.config.isBaked && (
+          <details className="mt-3">
+            <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-600">הגדרות אדמין</summary>
+            <div className="mt-2 pt-2 border-t border-gray-200 text-xs text-gray-500">
+              <div className="mb-2">מחובר לפרויקט: <span dir="ltr" style={{fontFamily:'monospace'}}>{supa.config.url}</span></div>
+              <button onClick={()=>{if(confirm('לאפס הגדרות ולחזור למסך ההקמה?')){supa.clearConfig();}}}
+                className="text-red-600 hover:underline">אפס הגדרות פרויקט</button>
+            </div>
+          </details>
+        )}
+      </div>
+    );
+  }
+
+  // ── CASE C: מחובר ─ סטטוס סנכרון ──
+  return (
+    <div className="bg-white rounded-xl shadow-md mb-5 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-emerald-600 text-lg">☁</span>
+          <div className="text-sm">
+            <span className="text-gray-500">מחובר כ־</span>
+            <strong className="text-gray-800" dir="ltr">{supa.user.email}</strong>
+          </div>
+        </div>
+        <div className={`text-xs px-2 py-1 rounded ${badgeClass}`}>{badgeText}</div>
+        {syncState.status==='error' && syncState.error && (
+          <div className="text-xs text-red-700 flex-1" title={syncState.error} dir="ltr" style={{textAlign:'right'}}>
+            {syncState.error}
+          </div>
+        )}
+        <button onClick={supa.signOut}
+          className="ml-auto bg-gray-200 text-gray-800 px-3 py-1.5 rounded text-sm hover:bg-gray-300">
+          התנתק
+        </button>
+      </div>
     </div>
   );
 }
@@ -865,19 +878,16 @@ function App() {
   const [activeTab, setActiveTab] = useState(0);
   const [running, setRunning]    = useState(false);
 
-  // ── Google Auth + Drive Sync ──
-  const auth = useGoogleAuth();
-  const [driveFileId, setDriveFileId] = useState(null);
-  const [syncState, setSyncState]     = useState({status:'idle', error:null, at:null});
-  const [hydrated, setHydrated]       = useState(false);
+  // ── Supabase Auth + Cloud Sync ──
+  const supa = useSupabase();
+  const [syncState, setSyncState] = useState({status:'idle', error:null, at:null});
+  const [hydrated, setHydrated]   = useState(false);
 
   React.useEffect(() => {
-    if (!auth.accessToken) { setHydrated(false); setDriveFileId(null); setSyncState({status:'idle',error:null,at:null}); return; }
+    if (!supa.user || !supa.client) { setHydrated(false); setSyncState({status:'idle',error:null,at:null}); return; }
     setSyncState({status:'loading', error:null, at:null});
-    driveLoadState(() => auth.ensureFreshToken()).then(result => {
-      if (result) {
-        setDriveFileId(result.fileId);
-        const d = result.data || {};
+    loadUserState(supa.client, supa.user.id).then(d => {
+      if (d) {
         if (Array.isArray(d.groupA))                        setGroupA_(d.groupA);
         if (Array.isArray(d.groupB))                        setGroupB_(d.groupB);
         if (d.overrides && typeof d.overrides === 'object') setOverrides(d.overrides);
@@ -892,28 +902,26 @@ function App() {
       setHydrated(true);
       setSyncState({status:'error', error:e.message, at:null});
     });
-  }, [auth.accessToken]);
+  }, [supa.user, supa.client]);
 
   React.useEffect(() => {
-    if (!auth.accessToken || !hydrated) return;
+    if (!supa.user || !supa.client || !hydrated) return;
     const t = setTimeout(async () => {
       setSyncState(s => ({...s, status:'saving'}));
       try {
-        const stateObj = {
+        await saveUserState(supa.client, supa.user.id, {
           version: STATE_VERSION,
           savedAt: new Date().toISOString(),
           groupA, groupB, overrides, quotas, notes, startDate,
           lastSchedule: schedule,
-        };
-        const id = await driveSaveState(() => auth.ensureFreshToken(), driveFileId, stateObj);
-        if (!driveFileId) setDriveFileId(id);
+        });
         setSyncState({status:'saved', error:null, at:Date.now()});
       } catch(e) {
         setSyncState({status:'error', error:e.message, at:null});
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [groupA, groupB, overrides, quotas, notes, startDate, schedule, auth.accessToken, hydrated, driveFileId]);
+  }, [groupA, groupB, overrides, quotas, notes, startDate, schedule, supa.user, supa.client, hydrated]);
 
   function setGroupA(v) { setGroupA_(v); setSchedule(null); setError(null); }
   function setGroupB(v) { setGroupB_(v); setSchedule(null); setError(null); }
@@ -964,7 +972,7 @@ function App() {
         <p className="text-blue-200 text-sm mt-1">מנוע תזמון CSP (Constraint Satisfaction Problem)</p>
       </div>
 
-      <AuthBar auth={auth} syncState={syncState}/>
+      <AuthBar supa={supa} syncState={syncState}/>
 
       <div className="bg-white rounded-xl shadow-md mb-5 overflow-hidden">
         <div className="bg-gray-50 border-b px-5 py-3 flex flex-wrap items-center gap-4">
