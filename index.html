@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>סידור עבודה — מודיעין/בילוש חברון</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.js"></script>
+<style>
+* { box-sizing: border-box; }
+body { direction: rtl; font-family: Arial, 'Arial Hebrew', sans-serif; background: #f1f5f9; min-width: 1200px; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #9ca3af; padding: 4px 6px; text-align: center; white-space: nowrap; }
+th { background: #1e3a5f; color: white; font-weight: 600; }
+input[type="number"] { width: 55px; text-align: center; border: 1px solid #d1d5db; border-radius: 4px; padding: 2px 4px; }
+select { border: 1px solid #d1d5db; border-radius: 4px; padding: 2px 4px; font-size: 12px; background: white; }
+.cell-boker    { background-color: #bbf7d0 !important; }
+.cell-tzohorayim { background-color: #fed7aa !important; }
+.cell-layla    { background-color: #bfdbfe !important; }
+.cell-metoemet { background-color: #e9d5ff !important; }
+.cell-tigbur-boker { border: 2px solid #16a34a !important; background: white !important; }
+.cell-tigbur-tzohorayim { border: 2px solid #ea580c !important; background: white !important; }
+.cell-tigbur-layla { border: 2px solid #2563eb !important; background: white !important; }
+.cell-kurs     { background-color: #fef9c3 !important; }
+.cell-mifkada  { background-color: #e5e7eb !important; }
+.cell-machala  { background-color: #fecaca !important; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+// ── CONSTANTS ──────────────────────────────────────────────────────────────
+const DEFAULT_GROUP_A = ['יניב ושדי','ניר ויצמן','ניסן יאסו','דני ברהני','יאיר אלון','סימני גטנט','רפי סהלו'];
+const DEFAULT_GROUP_B = ['עודד מזרחי','ברוך סבתו','אילת מזרחי','תאיר אברהם'];
+
+const SOLVER_SHIFTS   = ['בוקר','צהריים','לילה','מתואמת'];
+const MANUAL_SHIFTS   = ['תגבור בוקר','תגבור צהריים','תגבור לילה','קורס','מפקדה'];
+const NON_WORK        = ['ח"ש','פגרה','מחלה','אישי'];
+const ALL_OPTIONS     = [...SOLVER_SHIFTS, ...MANUAL_SHIFTS, ...NON_WORK];
+const GROUP_B_OPTIONS = ['בוקר', ...NON_WORK];
+const DAY_NAMES       = ["יום א'","יום ב'","יום ג'","יום ד'","יום ה'","יום ו'","יום ש'"];
+
+// ── HELPERS ────────────────────────────────────────────────────────────────
+const isWorkShift  = v => !!v && (SOLVER_SHIFTS.includes(v) || MANUAL_SHIFTS.includes(v));
+const isNightShift = v => v === 'לילה' || v === 'תגבור לילה';
+
+function getCellClass(v) {
+  return ({
+    'בוקר':'cell-boker','צהריים':'cell-tzohorayim','לילה':'cell-layla','מתואמת':'cell-metoemet',
+    'תגבור בוקר':'cell-tigbur-boker','תגבור צהריים':'cell-tigbur-tzohorayim','תגבור לילה':'cell-tigbur-layla',
+    'קורס':'cell-kurs','מפקדה':'cell-mifkada','מחלה':'cell-machala',
+  })[v] || '';
+}
+
+const fmtDate     = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
+const fmtDateFull = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+
+function getWeekDates(str) {
+  if (!str) return [];
+  const s = new Date(str + 'T00:00:00');
+  return Array.from({length:7}, (_,i) => { const d = new Date(s); d.setDate(s.getDate()+i); return d; });
+}
+
+// ── SOLVER ENGINE ──────────────────────────────────────────────────────────
+function runSolver(groupA, groupB, manualOverrides, quotas) {
+  const allEmps = [...groupA, ...groupB];
+  const N  = allEmps.length;
+  const nA = groupA.length;
+  const warnings = [];
+
+  // 3.0: mutable matrix
+  const mat = Array.from({length:N}, () =>
+    Array.from({length:7}, () => ({value:null, locked:false}))
+  );
+
+  // 3.1-A: weekend פגרה defaults
+  for (let e=0; e<N; e++) {
+    mat[e][5] = {value:'פגרה', locked:false};
+    mat[e][6] = {value:'פגרה', locked:false};
+  }
+
+  // 3.1-B: manual overrides
+  for (let eIdx=0; eIdx<N; eIdx++) {
+    const ov = manualOverrides[allEmps[eIdx]] || {};
+    for (let d=0; d<7; d++) {
+      const v = ov[d];
+      if (v != null && v !== '') mat[eIdx][d] = {value:v, locked:true};
+    }
+  }
+
+  // 3.1-C: Group B weekday defaults
+  for (let b=0; b<groupB.length; b++) {
+    const eIdx = nA + b;
+    for (let d=0; d<5; d++) {
+      if (!mat[eIdx][d].locked) mat[eIdx][d] = {value:'בוקר', locked:true};
+    }
+  }
+
+  // 3.2: remaining quotas
+  const remQ = Array.from({length:7}, (_,day) => {
+    const q = {};
+    for (const shift of SOLVER_SHIFTS) {
+      const req = parseInt(quotas[day]?.[shift]) || 0;
+      let locked = 0;
+      for (let i=0; i<nA; i++) if (mat[i][day].locked && mat[i][day].value===shift) locked++;
+      if (req > 0 && locked > req)
+        warnings.push(`שיבוץ ידני חורג מהמכסה ביום ${DAY_NAMES[day]} למשמרת ${shift} — המערכת מתעלמת מהעודף.`);
+      q[shift] = Math.max(0, req - locked);
+    }
+    return q;
+  });
+
+  // pre-solve sanity check
+  for (let day=0; day<5; day++) {
+    const total = SOLVER_SHIFTS.reduce((s,sh)=>s+(parseInt(quotas[day]?.[sh])||0),0);
+    if (total > nA)
+      warnings.push(`אזהרה: דרישות ביום ${DAY_NAMES[day]} (${total}) עולות על מספר הבלשים (${nA}).`);
+  }
+
+  // 3.3: slot list — weekdays only (Sun–Thu); weekend cells are pre-filled, solver skips them
+  const slots = [];
+  for (let day=0; day<5; day++) {
+    for (const shift of SOLVER_SHIFTS) {
+      const count = remQ[day][shift] || 0;
+      for (let i=0; i<count; i++) slots.push({day, shift});
+    }
+  }
+
+  // helpers
+  function countWeek(eIdx, pred) {
+    let c=0;
+    for (let d=0; d<7; d++) { const v=mat[eIdx][d].value; if(v&&pred(v)) c++; }
+    return c;
+  }
+
+  // 3.4: validation
+  function isValid(eIdx, day, shift) {
+    if (mat[eIdx][day].value !== null) return false;
+    if (day > 0 && isNightShift(mat[eIdx][day-1].value) && shift==='בוקר') return false;
+    if (shift==='לילה' && countWeek(eIdx, isNightShift) >= 3) return false;
+    if (countWeek(eIdx, isWorkShift) >= 5) return false;
+    return true;
+  }
+
+  // 3.5 + 3.6: recursive solver with fairness heuristic
+  function solve(si) {
+    if (si >= slots.length) return true;
+    const {day, shift} = slots[si];
+
+    const cands = [];
+    for (let i=0; i<nA; i++) {
+      if (!mat[i][day].locked && mat[i][day].value===null) cands.push(i);
+    }
+
+    cands.sort((a,b) => {
+      // 1. fewer בוקר
+      const ab = countWeek(a, v=>v==='בוקר'), bb = countWeek(b, v=>v==='בוקר');
+      if (ab!==bb) return ab-bb;
+      // 2. night recovery (מתואמת after לילה)
+      if (shift==='מתואמת' && day>0) {
+        const ar = isNightShift(mat[a][day-1].value)?-1:0;
+        const br = isNightShift(mat[b][day-1].value)?-1:0;
+        if (ar!==br) return ar-br;
+      }
+      // 3. night balance
+      if (shift==='לילה') {
+        const an=countWeek(a,isNightShift), bn=countWeek(b,isNightShift);
+        if (an!==bn) return an-bn;
+      }
+      // 4. total workday balance
+      return countWeek(a,isWorkShift) - countWeek(b,isWorkShift);
+    });
+
+    for (const eIdx of cands) {
+      if (isValid(eIdx, day, shift)) {
+        mat[eIdx][day] = {value:shift, locked:false};
+        if (solve(si+1)) return true;
+        mat[eIdx][day] = {value:null, locked:false};
+      }
+    }
+    return false;
+  }
+
+  if (!solve(0)) return {success:false, warnings, matrix:null, standby:null};
+
+  // 3.7.1 + 3.7.2: weekend פגרה guarantee + compensation
+  for (let e=0; e<N; e++) {
+    const fl = mat[e][5].locked && isWorkShift(mat[e][5].value);
+    const sl = mat[e][6].locked && isWorkShift(mat[e][6].value);
+    if (!mat[e][5].locked) mat[e][5] = {value:'פגרה', locked:false};
+    if (!mat[e][6].locked) mat[e][6] = {value:'פגרה', locked:false};
+
+    let stolen = (fl?1:0) + (sl?1:0);
+    // prefer empty cells first
+    for (let d=0; d<5 && stolen>0; d++) {
+      if (mat[e][d].value===null) { mat[e][d]={value:'פגרה',locked:false}; stolen--; }
+    }
+    // then replace non-locked workdays (Thursday-first)
+    for (let d=4; d>=0 && stolen>0; d--) {
+      if (!mat[e][d].locked && isWorkShift(mat[e][d].value)) {
+        mat[e][d]={value:'פגרה',locked:false}; stolen--;
+      }
+    }
+  }
+
+  // 3.7.3: fill remaining nulls with ח"ש
+  for (let e=0; e<N; e++) for (let d=0; d<7; d++)
+    if (mat[e][d].value===null) mat[e][d]={value:'ח"ש', locked:false};
+
+  // 3.8: standby
+  const sbCount = new Array(nA).fill(0);
+  const standby = [];
+  for (let day=0; day<7; day++) {
+    let pool = [];
+    for (let i=0; i<nA; i++) {
+      const v = mat[i][day].value;
+      if (!['מחלה','פגרה','אישי','ח"ש'].includes(v))
+        pool.push({name:groupA[i], idx:i, work:isWorkShift(v)});
+    }
+    pool.sort((a,b) => a.work!==b.work ? (a.work?-1:1) : sbCount[a.idx]-sbCount[b.idx]);
+
+    if (pool.length < 2) {
+      const have = new Set(pool.map(p=>p.idx));
+      for (let i=0; i<nA; i++) {
+        if (!have.has(i) && !['מחלה','פגרה','אישי'].includes(mat[i][day].value))
+          pool.push({name:groupA[i], idx:i, work:false});
+      }
+      pool.sort((a,b) => sbCount[a.idx]-sbCount[b.idx]);
+    }
+    const sel = pool.slice(0,2);
+    sel.forEach(p=>sbCount[p.idx]++);
+    standby.push(sel.map(p=>p.name));
+  }
+
+  return {success:true, warnings, matrix:mat, standby};
+}
+
+// ── WORD EXPORT ────────────────────────────────────────────────────────────
+async function exportWord(allEmps, matrix, standby, notes, dates) {
+  const {Document,Paragraph,TextRun,Table,TableRow,TableCell,
+         Packer,AlignmentType,WidthType,ShadingType} = docx;
+
+  const SHADE = {
+    'בוקר':'BBF7D0','צהריים':'FED7AA','לילה':'BFDBFE','מתואמת':'E9D5FF',
+    'קורס':'FEF9C3','מפקדה':'E5E7EB','מחלה':'FECACA',
+  };
+
+  function mkCell(text, bold=false, shade=null) {
+    const c = {
+      children:[new Paragraph({
+        bidirectional:true,
+        alignment:AlignmentType.CENTER,
+        children:[new TextRun({text:String(text||''), bold, font:'Arial', size:20, rightToLeft:true})]
+      })],
+      margins:{top:60,bottom:60,left:100,right:100},
+    };
+    if (shade) c.shading = {fill:shade, type:ShadingType.CLEAR, color:'auto'};
+    return new TableCell(c);
+  }
+
+  const rows = [];
+
+  // header row
+  rows.push(new TableRow({tableHeader:true, children:[
+    mkCell('שם', true),
+    ...Array.from({length:7},(_,d)=>mkCell(`${DAY_NAMES[d]} — ${fmtDate(dates[d])}`, true))
+  ]}));
+
+  // employee rows
+  for (let ei=0; ei<allEmps.length; ei++) {
+    rows.push(new TableRow({children:[
+      mkCell(allEmps[ei], true),
+      ...Array.from({length:7},(_,d)=>{
+        const v = matrix[ei][d].value||'';
+        return mkCell(v, false, SHADE[v]||null);
+      })
+    ]}));
+  }
+
+  // footer rows
+  [
+    ['כוננים', d=>(standby[d]||[]).join(', ')],
+    ['פעילויות', d=>notes[d]?.activities||''],
+    ['אחר',      d=>notes[d]?.other||''],
+  ].forEach(([label,fn])=>{
+    rows.push(new TableRow({children:[
+      mkCell(label,true),
+      ...Array.from({length:7},(_,d)=>mkCell(fn(d)))
+    ]}));
+  });
+
+  const table = new Table({
+    bidirectional:true,
+    width:{size:100,type:WidthType.PERCENTAGE},
+    rows,
+  });
+
+  const doc = new Document({
+    sections:[{properties:{}, children:[
+      new Paragraph({bidirectional:true, alignment:AlignmentType.CENTER, children:[
+        new TextRun({text:'סידור עבודה מודיעין/בילוש חברון', bold:true, size:36, rightToLeft:true, font:'Arial'})
+      ]}),
+      new Paragraph({bidirectional:true, alignment:AlignmentType.CENTER, children:[
+        new TextRun({text:`מתאריך ${fmtDateFull(dates[0])} עד תאריך ${fmtDateFull(dates[6])}`, size:24, rightToLeft:true, font:'Arial'})
+      ]}),
+      new Paragraph({children:[new TextRun({text:''})]}),
+      table,
+    ]}]
+  });
+
+  const blob = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `סידור_עבודה_${fmtDateFull(dates[0]).replace(/\//g,'-')}.docx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ── SUPABASE AUTH + CLOUD SYNC ─────────────────────────────────────────────
+// לפרודקשן קבועה: מלא את שני הקבועים למטה בערכי הפרויקט שלך והפץ את הקובץ.
+// אם נשארים ריקים — משתמש הראשון (אתה) יראה מסך הגדרה חד־פעמי ששומר ל־localStorage.
+const SUPABASE_URL_BAKED = '';
+const SUPABASE_KEY_BAKED = '';
+
+const SUPABASE_URL_LS_KEY = 'schedApp.supabaseUrl';
+const SUPABASE_KEY_LS_KEY = 'schedApp.supabaseKey';
+const STATE_TABLE         = 'user_state';
+const STATE_VERSION       = 1;
+
+function resolveSupabaseConfig() {
+  const url = SUPABASE_URL_BAKED || localStorage.getItem(SUPABASE_URL_LS_KEY) || '';
+  const key = SUPABASE_KEY_BAKED || localStorage.getItem(SUPABASE_KEY_LS_KEY) || '';
+  return {
+    url, key,
+    isConfigured: !!(url && key),
+    isBaked: !!(SUPABASE_URL_BAKED && SUPABASE_KEY_BAKED),
+  };
+}
+
+function loadSupabaseSdk() {
+  if (window.__supaLoading) return window.__supaLoading;
+  window.__supaLoading = new Promise((resolve, reject) => {
+    if (window.supabase?.createClient) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    s.async = true;
+    s.onload = () => {
+      const t0 = Date.now();
+      (function wait(){
+        if (window.supabase?.createClient) return resolve();
+        if (Date.now()-t0 > 5000) return reject(new Error('Supabase SDK נטענה אך לא אותחלה'));
+        setTimeout(wait, 50);
+      })();
+    };
+    s.onerror = () => reject(new Error('כישלון בטעינת Supabase SDK (בדוק חיבור לאינטרנט)'));
+    document.head.appendChild(s);
+  });
+  return window.__supaLoading;
+}
+
+function useSupabase() {
+  const [config, setConfigState] = useState(resolveSupabaseConfig());
+  const [sdkReady, setSdkReady]  = useState(false);
+  const [client, setClient]      = useState(null);
+  const [user, setUser]          = useState(null);
+  const [authError, setAuthError]= useState(null);
+  const [statusMsg, setStatusMsg]= useState(null);
+
+  React.useEffect(() => {
+    loadSupabaseSdk().then(() => setSdkReady(true)).catch(e => setAuthError(e.message));
+  }, []);
+
+  React.useEffect(() => {
+    if (!sdkReady || !config.isConfigured) { setClient(null); setUser(null); return; }
+    let c;
+    try {
+      c = window.supabase.createClient(config.url, config.key, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }
+      });
+    } catch(e) {
+      setAuthError('שגיאה באתחול Supabase: ' + e.message);
+      return;
+    }
+    setClient(c);
+    c.auth.getSession().then(({data, error}) => {
+      if (error) setAuthError(error.message);
+      setUser(data.session?.user || null);
+    });
+    const sub = c.auth.onAuthStateChange((event, sess) => {
+      setUser(sess?.user || null);
+      if (event === 'SIGNED_IN') { setStatusMsg(null); setAuthError(null); }
+    });
+    return () => { try { sub?.data?.subscription?.unsubscribe(); } catch(e){} };
+  }, [sdkReady, config.url, config.key]);
+
+  function saveConfig(url, key) {
+    const u = (url||'').trim(), k = (key||'').trim();
+    localStorage.setItem(SUPABASE_URL_LS_KEY, u);
+    localStorage.setItem(SUPABASE_KEY_LS_KEY, k);
+    setConfigState(resolveSupabaseConfig());
+    setAuthError(null); setStatusMsg(null);
+  }
+
+  function clearConfig() {
+    localStorage.removeItem(SUPABASE_URL_LS_KEY);
+    localStorage.removeItem(SUPABASE_KEY_LS_KEY);
+    setConfigState(resolveSupabaseConfig());
+  }
+
+  async function sendMagicLink(email) {
+    if (!client) { setAuthError('הלקוח לא מוכן'); return; }
+    setAuthError(null); setStatusMsg(null);
+    const clean = (email||'').trim();
+    if (!clean || !clean.includes('@')) { setAuthError('כתובת מייל לא תקינה'); return; }
+    try {
+      const { error } = await client.auth.signInWithOtp({
+        email: clean,
+        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+      });
+      if (error) { setAuthError(error.message); return; }
+      setStatusMsg(`נשלח מייל התחברות ל־${clean}. פתח אותו ולחץ על הקישור כדי להיכנס.`);
+    } catch(e) {
+      setAuthError(e.message);
+    }
+  }
+
+  async function signOut() {
+    if (!client) return;
+    try { await client.auth.signOut(); } catch(e){}
+    setUser(null);
+  }
+
+  return { config, saveConfig, clearConfig, sdkReady, client, user, authError, statusMsg, sendMagicLink, signOut };
+}
+
+// ── USER STATE STORAGE (Supabase user_state table) ─────────────────────────
+async function loadUserState(client, userId) {
+  const { data, error } = await client
+    .from(STATE_TABLE)
+    .select('data')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.data || null;
+}
+
+async function saveUserState(client, userId, stateObj) {
+  const { error } = await client
+    .from(STATE_TABLE)
+    .upsert(
+      { user_id: userId, data: stateObj, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    );
+  if (error) throw new Error(error.message);
+}
+
+// ── COMPONENTS ─────────────────────────────────────────────────────────────
+function PersonnelBlock({groupA, groupB, setGroupA, setGroupB}) {
+  const [newA, setNewA] = useState('');
+  const [newB, setNewB] = useState('');
+
+  function addA() { if(newA.trim()){setGroupA([...groupA,newA.trim()]);setNewA('');} }
+  function addB() { if(newB.trim()){setGroupB([...groupB,newB.trim()]);setNewB('');} }
+
+  return (
+    <div className="grid grid-cols-2 gap-6">
+      <div className="bg-blue-50 rounded-lg p-4">
+        <h3 className="font-bold text-blue-800 mb-3">בלשים — קבוצה א' ({groupA.length} עובדים)</h3>
+        <ul className="mb-3 space-y-1">
+          {groupA.map((n,i)=>(
+            <li key={i} className="flex items-center justify-between bg-white rounded px-3 py-1.5 border border-blue-200">
+              <span className="text-sm">{n}</span>
+              <button onClick={()=>setGroupA(groupA.filter((_,j)=>j!==i))}
+                className="text-red-400 hover:text-red-600 font-bold text-xs">✕</button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <input value={newA} onChange={e=>setNewA(e.target.value)}
+            onKeyDown={e=>e.key==='Enter'&&addA()}
+            placeholder="שם מלא" className="flex-1 border rounded px-2 py-1.5 text-sm"/>
+          <button onClick={addA} className="bg-blue-600 text-white px-3 py-1.5 rounded text-sm hover:bg-blue-700">הוסף</button>
+        </div>
+      </div>
+      <div className="bg-green-50 rounded-lg p-4">
+        <h3 className="font-bold text-green-800 mb-3">בוקר בלבד — קבוצה ב' ({groupB.length} עובדים)</h3>
+        <ul className="mb-3 space-y-1">
+          {groupB.map((n,i)=>(
+            <li key={i} className="flex items-center justify-between bg-white rounded px-3 py-1.5 border border-green-200">
+              <span className="text-sm">{n}</span>
+              <button onClick={()=>setGroupB(groupB.filter((_,j)=>j!==i))}
+                className="text-red-400 hover:text-red-600 font-bold text-xs">✕</button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <input value={newB} onChange={e=>setNewB(e.target.value)}
+            onKeyDown={e=>e.key==='Enter'&&addB()}
+            placeholder="שם מלא" className="flex-1 border rounded px-2 py-1.5 text-sm"/>
+          <button onClick={addB} className="bg-green-600 text-white px-3 py-1.5 rounded text-sm hover:bg-green-700">הוסף</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OverridesBlock({groupA, groupB, overrides, setOverrides, dates}) {
+  const allEmps = [...groupA, ...groupB];
+  const isB = name => groupB.includes(name);
+
+  function setCell(name,day,val) {
+    setOverrides(prev=>({...prev, [name]:{...(prev[name]||{}), [day]:val}}));
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <p className="text-xs text-gray-500 mb-2">* שדות ריקים = ללא שיבוץ ידני (המחשב ישבץ). ערכים מולאו כאן = נעולים ואינם משתנים.</p>
+      <table className="text-xs">
+        <thead>
+          <tr>
+            <th className="sticky right-0 z-10" style={{minWidth:'120px'}}>שם</th>
+            {DAY_NAMES.map((d,i)=>(
+              <th key={i}>{d}{dates[i]?<><br/>{fmtDate(dates[i])}</>:null}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {allEmps.map(name=>(
+            <tr key={name}>
+              <td className="sticky right-0 bg-gray-50 z-10 font-medium text-right px-2 border" style={{minWidth:'120px'}}>
+                {name}
+                {isB(name) && <span className="text-green-600 text-xs mr-1">(ב')</span>}
+              </td>
+              {Array.from({length:7},(_,day)=>{
+                const val=(overrides[name]||{})[day]||'';
+                const opts = isB(name) ? GROUP_B_OPTIONS : ALL_OPTIONS;
+                return (
+                  <td key={day} className={getCellClass(val)} style={{minWidth:'110px',padding:'3px'}}>
+                    <select value={val} onChange={e=>setCell(name,day,e.target.value)} style={{width:'100%'}}>
+                      <option value=""></option>
+                      {opts.map(o=><option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function QuotasBlock({quotas, setQuotas}) {
+  function set(day,shift,val) {
+    setQuotas(prev=>prev.map((r,i)=>i===day?{...r,[shift]:Math.max(0,parseInt(val)||0)}:r));
+  }
+  return (
+    <div>
+      <p className="text-xs text-gray-500 mb-2">* מכסות חלות על בלשים בלבד (קבוצה א'). שורות ו'-ש' — רק שיבוץ ידני אפשרי.</p>
+      <div className="overflow-x-auto">
+        <table className="text-sm">
+          <thead>
+            <tr>
+              <th style={{minWidth:'80px'}}>יום</th>
+              {SOLVER_SHIFTS.map(s=>(
+                <th key={s} className={`${getCellClass(s)}`} style={{minWidth:'80px'}}>{s}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {DAY_NAMES.map((d,day)=>(
+              <tr key={day} className={day>=5?'bg-gray-100 opacity-60':''}>
+                <td className="font-medium bg-gray-50 text-right px-2">{d}</td>
+                {SOLVER_SHIFTS.map(shift=>(
+                  <td key={shift} className={getCellClass(shift)} style={{opacity:day>=5?0.4:1}}>
+                    <input type="number" min="0" max="20"
+                      value={quotas[day]?.[shift]||0}
+                      onChange={e=>set(day,shift,e.target.value)}
+                      disabled={day>=5}/>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 p-3 bg-blue-50 rounded text-xs text-blue-800 space-y-1">
+        <div><strong>סה"כ בוקר:</strong> {quotas.reduce((s,q)=>s+(parseInt(q['בוקר'])||0),0)} | <strong>צהריים:</strong> {quotas.reduce((s,q)=>s+(parseInt(q['צהריים'])||0),0)} | <strong>לילה:</strong> {quotas.reduce((s,q)=>s+(parseInt(q['לילה'])||0),0)} | <strong>מתואמת:</strong> {quotas.reduce((s,q)=>s+(parseInt(q['מתואמת'])||0),0)}</div>
+      </div>
+    </div>
+  );
+}
+
+function NotesBlock({notes, setNotes}) {
+  return (
+    <div className="grid grid-cols-1 gap-3">
+      {DAY_NAMES.map((d,day)=>(
+        <div key={day} className={`border rounded-lg p-3 ${day>=5?'bg-gray-50':'bg-white'}`}>
+          <h4 className="font-semibold mb-2 text-gray-700 text-sm">{d}</h4>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">פעילויות</label>
+              <textarea rows={2} className="w-full border rounded px-2 py-1 text-sm resize-none"
+                value={notes[day]?.activities||''}
+                onChange={e=>setNotes(prev=>prev.map((n,i)=>i===day?{...n,activities:e.target.value}:n))}/>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">אחר</label>
+              <textarea rows={2} className="w-full border rounded px-2 py-1 text-sm resize-none"
+                value={notes[day]?.other||''}
+                onChange={e=>setNotes(prev=>prev.map((n,i)=>i===day?{...n,other:e.target.value}:n))}/>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ScheduleTable({groupA, groupB, matrix, standby, notes, dates}) {
+  const allEmps = [...groupA, ...groupB];
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-sm min-w-max">
+        <thead>
+          <tr>
+            <th className="sticky right-0 z-10" style={{minWidth:'120px'}}>שם</th>
+            {dates.map((d,i)=>(
+              <th key={i} style={{minWidth:'90px'}}>
+                {DAY_NAMES[i]}<br/>
+                <span className="font-normal text-xs opacity-80">{fmtDate(d)}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {allEmps.map((name,ei)=>(
+            <tr key={name} className="hover:brightness-95">
+              <td className="sticky right-0 bg-white z-10 font-medium text-right px-2 border" style={{minWidth:'120px'}}>{name}</td>
+              {Array.from({length:7},(_,d)=>{
+                const v=matrix[ei][d].value||'';
+                return <td key={d} className={getCellClass(v)} style={{minWidth:'90px'}}>{v}</td>;
+              })}
+            </tr>
+          ))}
+          <tr className="font-bold bg-amber-50">
+            <td className="sticky right-0 z-10 bg-amber-100 border px-2 text-right" style={{minWidth:'120px'}}>כוננים</td>
+            {Array.from({length:7},(_,d)=>(
+              <td key={d} style={{minWidth:'90px',padding:'4px',fontSize:'11px',verticalAlign:'top'}}>
+                {(standby[d]||[]).map((n,i)=><div key={i} className="leading-tight">{n}</div>)}
+              </td>
+            ))}
+          </tr>
+          <tr className="bg-gray-50">
+            <td className="sticky right-0 z-10 bg-gray-100 border px-2 text-right font-medium" style={{minWidth:'120px'}}>פעילויות</td>
+            {Array.from({length:7},(_,d)=>(
+              <td key={d} style={{minWidth:'90px',padding:'4px',fontSize:'11px',whiteSpace:'pre-wrap',verticalAlign:'top'}}>
+                {notes[d]?.activities||''}
+              </td>
+            ))}
+          </tr>
+          <tr className="bg-gray-50">
+            <td className="sticky right-0 z-10 bg-gray-100 border px-2 text-right font-medium" style={{minWidth:'120px'}}>אחר</td>
+            {Array.from({length:7},(_,d)=>(
+              <td key={d} style={{minWidth:'90px',padding:'4px',fontSize:'11px',whiteSpace:'pre-wrap',verticalAlign:'top'}}>
+                {notes[d]?.other||''}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ── LEGEND ─────────────────────────────────────────────────────────────────
+function Legend() {
+  return (
+    <div className="flex flex-wrap gap-2 py-2 px-3 border-b bg-gray-50 text-xs">
+      {[
+        ['בוקר','#bbf7d0'],['צהריים','#fed7aa'],['לילה','#bfdbfe'],
+        ['מתואמת','#e9d5ff'],['קורס','#fef9c3'],['מפקדה','#e5e7eb'],
+        ['מחלה','#fecaca'],
+      ].map(([l,bg])=>(
+        <span key={l} style={{backgroundColor:bg,padding:'2px 8px',borderRadius:4,border:'1px solid #ccc'}}>{l}</span>
+      ))}
+      {[['תגבור בוקר','#16a34a'],['תגבור צהריים','#ea580c'],['תגבור לילה','#2563eb']].map(([l,c])=>(
+        <span key={l} style={{border:`2px solid ${c}`,backgroundColor:'white',padding:'2px 8px',borderRadius:4}}>{l}</span>
+      ))}
+      <span style={{backgroundColor:'white',padding:'2px 8px',borderRadius:4,border:'1px solid #ccc'}}>ח"ש / פגרה / אישי</span>
+    </div>
+  );
+}
+
+// ── AUTH BAR ───────────────────────────────────────────────────────────────
+const SETUP_SQL = `create table user_state (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table user_state enable row level security;
+create policy "own read"   on user_state for select using (auth.uid() = user_id);
+create policy "own insert" on user_state for insert with check (auth.uid() = user_id);
+create policy "own update" on user_state for update using (auth.uid() = user_id);`;
+
+function AuthBar({supa, syncState}) {
+  const [emailInput, setEmailInput] = useState('');
+  const [urlInput, setUrlInput]     = useState(supa.config.url);
+  const [keyInput, setKeyInput]     = useState(supa.config.key);
+  const [showSetupHelp, setShowSetupHelp] = useState(false);
+
+  React.useEffect(() => {
+    setUrlInput(supa.config.url); setKeyInput(supa.config.key);
+  }, [supa.config.url, supa.config.key]);
+
+  const badgeText =
+    syncState.status==='saving'  ? '⏳ שומר...' :
+    syncState.status==='saved'   ? '✓ נשמר לחשבון שלך' :
+    syncState.status==='loading' ? '⏳ טוען מהחשבון...' :
+    syncState.status==='error'   ? '✗ שגיאת סנכרון' : '';
+  const badgeClass =
+    syncState.status==='error'   ? 'bg-red-100 text-red-800 border border-red-300' :
+    syncState.status==='saving'  ? 'bg-amber-100 text-amber-800' :
+    syncState.status==='loading' ? 'bg-blue-100 text-blue-800' :
+                                    'bg-emerald-100 text-emerald-800';
+
+  // ── CASE A: לא מוגדר עדיין — מסך הקמה חד־פעמי לאדמין ──
+  if (!supa.config.isConfigured) {
+    return (
+      <div className="bg-white rounded-xl shadow-md mb-5 p-4 border-2 border-amber-300">
+        <div className="flex items-center gap-3 mb-2">
+          <span className="text-xl">⚙</span>
+          <span className="font-bold text-gray-800">הגדרה ראשונית — לאדמין ההקמה בלבד</span>
+        </div>
+        <p className="text-sm text-gray-600 mb-3">
+          כדי שהמערכת תעבוד, נדרש להזין פעם אחת את פרטי פרויקט ה־Supabase (חינמי). לאחר מכן — כל בלש שיפתח את הכתובת פשוט מזין את המייל שלו וייכנס בקישור, והנתונים שלו יישמרו בענן על שמו.
+        </p>
+        <button type="button" onClick={()=>setShowSetupHelp(s=>!s)}
+          className="text-sm text-blue-600 hover:underline mb-3">
+          {showSetupHelp?'הסתר הנחיות הקמה מלאות':'איך מקימים פרויקט Supabase? (הנחיות שלב־שלב)'}
+        </button>
+        {showSetupHelp && (
+          <div className="bg-blue-50 border border-blue-200 rounded p-3 text-xs text-blue-900 leading-relaxed space-y-2 mb-3">
+            <div><strong>1.</strong> הירשם ל־<a href="https://supabase.com" target="_blank" rel="noreferrer" className="underline">supabase.com</a> (חינם, לא נדרשת אמצעי תשלום).</div>
+            <div><strong>2.</strong> New Project ← Region: eu-central-1 (הכי קרוב לישראל) ← קבע סיסמת DB חזקה ← המתן ~2 דקות להקמה.</div>
+            <div><strong>3.</strong> Settings ← API ← העתק את <em>Project URL</em> ואת <em>anon public</em> key.</div>
+            <div><strong>4.</strong> SQL Editor ← New Query ← הדבק והרץ את הקוד הבא ליצירת טבלה + הגנת RLS:</div>
+            <pre dir="ltr" style={{textAlign:'left',fontSize:'11px',background:'#fff',padding:'8px',borderRadius:4,overflow:'auto',border:'1px solid #cbd5e0',whiteSpace:'pre-wrap'}}>{SETUP_SQL}</pre>
+            <div><strong>5.</strong> Authentication ← URL Configuration ← הוסף את כתובת האתר תחת <em>Site URL</em> וגם תחת <em>Redirect URLs</em>.</div>
+            <div><strong>6.</strong> Authentication ← Providers ← Email מופעל כברירת מחדל (Magic Link מובנה — אין צורך בסיסמאות).</div>
+            <div><strong>7.</strong> הדבק כאן למטה את ה־URL וה־Key ← "שמור והמשך".</div>
+            <div className="pt-2 border-t border-blue-300"><strong>🚀 לפרודקשן קבועה:</strong> ערוך את הקובץ, החלף את <code>SUPABASE_URL_BAKED</code> ו־<code>SUPABASE_KEY_BAKED</code> בתחילת ה־script בערכים האמיתיים, ואז כל משתמש שיפתח את הכתובת <em>לא</em> יראה את מסך ההגדרה הזה בכלל.</div>
+          </div>
+        )}
+        <div className="space-y-2">
+          <input value={urlInput} onChange={e=>setUrlInput(e.target.value)}
+            placeholder="Project URL — https://xxxxxxxxxxxx.supabase.co"
+            dir="ltr"
+            className="w-full border rounded px-3 py-2 text-sm" style={{fontFamily:'monospace'}}/>
+          <textarea value={keyInput} onChange={e=>setKeyInput(e.target.value)}
+            placeholder="anon public key (JWT ארוך שמתחיל ב־eyJ...)"
+            dir="ltr" rows={2}
+            className="w-full border rounded px-3 py-2 text-sm" style={{fontFamily:'monospace'}}/>
+          <div className="flex gap-2 items-center">
+            <button onClick={()=>supa.saveConfig(urlInput, keyInput)}
+              disabled={!urlInput.trim() || !keyInput.trim()}
+              className="bg-blue-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-40">
+              שמור והמשך
+            </button>
+            {!supa.sdkReady && !supa.authError && (
+              <span className="text-xs text-gray-500">טוען את ספריית Supabase...</span>
+            )}
+            {supa.authError && (
+              <span className="text-sm text-red-800 flex-1" dir="ltr" style={{textAlign:'right'}}>{supa.authError}</span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── CASE B: מוגדר אך המשתמש לא מחובר — Magic Link ──
+  if (!supa.user) {
+    return (
+      <div className="bg-white rounded-xl shadow-md mb-5 p-4">
+        <div className="flex items-center gap-3 mb-2">
+          <span className="text-xl">✉</span>
+          <span className="font-bold text-gray-800">התחברות למערכת</span>
+        </div>
+        <p className="text-xs text-gray-600 mb-3">
+          הזן את כתובת המייל שלך → נשלח לך קישור התחברות במייל → לחץ עליו → נכנסת. אין סיסמאות. הנתונים שלך יישמרו בענן על שמך ויעברו איתך לכל דפדפן שאיתו תיכנס.
+        </p>
+        <div className="flex gap-2">
+          <input value={emailInput} onChange={e=>setEmailInput(e.target.value)}
+            placeholder="your.email@example.com"
+            type="email" dir="ltr"
+            onKeyDown={e=>e.key==='Enter' && emailInput.trim() && supa.client && supa.sendMagicLink(emailInput)}
+            className="flex-1 border rounded px-3 py-2 text-sm" style={{minWidth:'280px'}}/>
+          <button onClick={()=>supa.sendMagicLink(emailInput)}
+            disabled={!emailInput.trim() || !supa.client}
+            className="bg-blue-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed">
+            ✉ שלח קישור התחברות
+          </button>
+        </div>
+        {!supa.sdkReady && !supa.authError && (
+          <div className="text-xs text-gray-500 mt-2">טוען את ספריית Supabase...</div>
+        )}
+        {supa.statusMsg && (
+          <div className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-300 rounded px-3 py-2 mt-3">
+            ✓ {supa.statusMsg}
+          </div>
+        )}
+        {supa.authError && (
+          <div className="text-sm text-red-800 bg-red-50 border border-red-300 rounded px-3 py-2 mt-3" dir="ltr" style={{textAlign:'right'}}>
+            <span dir="rtl">שגיאה: </span>{supa.authError}
+          </div>
+        )}
+        {!supa.config.isBaked && (
+          <details className="mt-3">
+            <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-600">הגדרות אדמין</summary>
+            <div className="mt-2 pt-2 border-t border-gray-200 text-xs text-gray-500">
+              <div className="mb-2">מחובר לפרויקט: <span dir="ltr" style={{fontFamily:'monospace'}}>{supa.config.url}</span></div>
+              <button onClick={()=>{if(confirm('לאפס הגדרות ולחזור למסך ההקמה?')){supa.clearConfig();}}}
+                className="text-red-600 hover:underline">אפס הגדרות פרויקט</button>
+            </div>
+          </details>
+        )}
+      </div>
+    );
+  }
+
+  // ── CASE C: מחובר ─ סטטוס סנכרון ──
+  return (
+    <div className="bg-white rounded-xl shadow-md mb-5 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-emerald-600 text-lg">☁</span>
+          <div className="text-sm">
+            <span className="text-gray-500">מחובר כ־</span>
+            <strong className="text-gray-800" dir="ltr">{supa.user.email}</strong>
+          </div>
+        </div>
+        <div className={`text-xs px-2 py-1 rounded ${badgeClass}`}>{badgeText}</div>
+        {syncState.status==='error' && syncState.error && (
+          <div className="text-xs text-red-700 flex-1" title={syncState.error} dir="ltr" style={{textAlign:'right'}}>
+            {syncState.error}
+          </div>
+        )}
+        <button onClick={supa.signOut}
+          className="ml-auto bg-gray-200 text-gray-800 px-3 py-1.5 rounded text-sm hover:bg-gray-300">
+          התנתק
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── APP ────────────────────────────────────────────────────────────────────
+function App() {
+  const [groupA, setGroupA_]   = useState(DEFAULT_GROUP_A);
+  const [groupB, setGroupB_]   = useState(DEFAULT_GROUP_B);
+  const [overrides, setOverrides] = useState({});
+  const [quotas, setQuotas]    = useState(Array.from({length:7},()=>({'בוקר':0,'צהריים':0,'לילה':0,'מתואמת':0})));
+  const [notes, setNotes]      = useState(Array.from({length:7},()=>({activities:'',other:''})));
+  const [startDate, setStartDate] = useState('');
+  const [schedule, setSchedule]  = useState(null);
+  const [error, setError]        = useState(null);
+  const [warnings, setWarnings]  = useState([]);
+  const [activeTab, setActiveTab] = useState(0);
+  const [running, setRunning]    = useState(false);
+
+  // ── Supabase Auth + Cloud Sync ──
+  const supa = useSupabase();
+  const [syncState, setSyncState] = useState({status:'idle', error:null, at:null});
+  const [hydrated, setHydrated]   = useState(false);
+
+  React.useEffect(() => {
+    if (!supa.user || !supa.client) { setHydrated(false); setSyncState({status:'idle',error:null,at:null}); return; }
+    setSyncState({status:'loading', error:null, at:null});
+    loadUserState(supa.client, supa.user.id).then(d => {
+      if (d) {
+        if (Array.isArray(d.groupA))                        setGroupA_(d.groupA);
+        if (Array.isArray(d.groupB))                        setGroupB_(d.groupB);
+        if (d.overrides && typeof d.overrides === 'object') setOverrides(d.overrides);
+        if (Array.isArray(d.quotas)   && d.quotas.length===7) setQuotas(d.quotas);
+        if (Array.isArray(d.notes)    && d.notes.length===7)  setNotes(d.notes);
+        if (typeof d.startDate === 'string')                setStartDate(d.startDate);
+        if (d.lastSchedule && d.lastSchedule.matrix)        setSchedule(d.lastSchedule);
+      }
+      setHydrated(true);
+      setSyncState({status:'saved', error:null, at:Date.now()});
+    }).catch(e => {
+      setHydrated(true);
+      setSyncState({status:'error', error:e.message, at:null});
+    });
+  }, [supa.user, supa.client]);
+
+  React.useEffect(() => {
+    if (!supa.user || !supa.client || !hydrated) return;
+    const t = setTimeout(async () => {
+      setSyncState(s => ({...s, status:'saving'}));
+      try {
+        await saveUserState(supa.client, supa.user.id, {
+          version: STATE_VERSION,
+          savedAt: new Date().toISOString(),
+          groupA, groupB, overrides, quotas, notes, startDate,
+          lastSchedule: schedule,
+        });
+        setSyncState({status:'saved', error:null, at:Date.now()});
+      } catch(e) {
+        setSyncState({status:'error', error:e.message, at:null});
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [groupA, groupB, overrides, quotas, notes, startDate, schedule, supa.user, supa.client, hydrated]);
+
+  function setGroupA(v) { setGroupA_(v); setSchedule(null); setError(null); }
+  function setGroupB(v) { setGroupB_(v); setSchedule(null); setError(null); }
+
+  const dates = getWeekDates(startDate);
+
+  function generate() {
+    if (!startDate) { setError('יש לבחור תאריך התחלה (יום ראשון).'); return; }
+    const d = new Date(startDate + 'T00:00:00');
+    if (d.getDay() !== 0) { setError('תאריך ההתחלה חייב להיות יום ראשון (יום א\').'); return; }
+    if (groupA.length === 0) { setError('יש להוסיף לפחות בלש אחד לקבוצה א\'.'); return; }
+
+    setError(null); setWarnings([]); setRunning(true);
+
+    setTimeout(() => {
+      try {
+        const result = runSolver(groupA, groupB, overrides, quotas);
+        if (!result.success) {
+          setError('התנגשות אילוצים קריטית: לא ניתן לעמוד בדרישות התקינה (בלוק 3) יחד עם המגבלות שהוזנו (בלוק 2) וחוקי המנוחה. אנא הפחת דרישות, שנה שיבוצים ידניים, או הוסף כוח אדם.');
+          setWarnings(result.warnings||[]);
+          setSchedule(null);
+        } else {
+          setWarnings(result.warnings||[]);
+          setSchedule({matrix:result.matrix, standby:result.standby});
+        }
+      } catch(e) {
+        setError('שגיאה פנימית: ' + e.message);
+      }
+      setRunning(false);
+    }, 30);
+  }
+
+  async function doExport() {
+    if (!schedule || !dates.length) return;
+    try {
+      await exportWord([...groupA,...groupB], schedule.matrix, schedule.standby, notes, dates);
+    } catch(e) {
+      alert('שגיאה בייצוא: ' + e.message);
+    }
+  }
+
+  const TABS = ['בלוק 1 — כוח אדם','בלוק 2 — שיבוצים ידניים','בלוק 3 — מכסות יומיות','בלוק 4 — הערות'];
+
+  return (
+    <div className="max-w-screen-xl mx-auto p-4">
+      <div className="bg-gradient-to-l from-blue-900 to-blue-700 text-white rounded-xl shadow-xl mb-5 p-5 text-center">
+        <h1 className="text-2xl font-bold tracking-wide">סידור עבודה — מודיעין/בילוש חברון</h1>
+        <p className="text-blue-200 text-sm mt-1">מנוע תזמון CSP (Constraint Satisfaction Problem)</p>
+      </div>
+
+      <AuthBar supa={supa} syncState={syncState}/>
+
+      <div className="bg-white rounded-xl shadow-md mb-5 overflow-hidden">
+        <div className="bg-gray-50 border-b px-5 py-3 flex flex-wrap items-center gap-4">
+          <label className="font-semibold text-gray-700 text-sm">תאריך התחלה (יום א'):</label>
+          <input type="date" value={startDate} onChange={e=>{setStartDate(e.target.value);setSchedule(null);}}
+            className="border rounded px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-400 outline-none"/>
+          {dates.length>0 && (
+            <span className="text-sm text-gray-500 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+              {fmtDateFull(dates[0])} — {fmtDateFull(dates[6])}
+            </span>
+          )}
+        </div>
+
+        <div className="border-b border-gray-200 flex overflow-x-auto">
+          {TABS.map((t,i)=>(
+            <button key={i} onClick={()=>setActiveTab(i)}
+              className={`px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-all ${
+                activeTab===i ? 'border-blue-600 text-blue-600 bg-blue-50' : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}>{t}</button>
+          ))}
+        </div>
+
+        <div className="p-5">
+          {activeTab===0 && <PersonnelBlock groupA={groupA} groupB={groupB} setGroupA={setGroupA} setGroupB={setGroupB}/>}
+          {activeTab===1 && <OverridesBlock groupA={groupA} groupB={groupB} overrides={overrides} setOverrides={setOverrides} dates={dates}/>}
+          {activeTab===2 && <QuotasBlock quotas={quotas} setQuotas={setQuotas}/>}
+          {activeTab===3 && <NotesBlock notes={notes} setNotes={setNotes}/>}
+        </div>
+
+        <div className="border-t bg-gray-50 px-5 py-4 flex justify-center">
+          <button onClick={generate} disabled={running}
+            className={`px-10 py-3 rounded-xl text-lg font-bold shadow-md transition-all ${
+              running ? 'bg-gray-400 cursor-not-allowed text-white' : 'bg-blue-700 hover:bg-blue-800 active:scale-95 text-white'
+            }`}>
+            {running ? '⏳ מחשב סידור...' : '✦ צור סידור ✦'}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 border-2 border-red-400 rounded-xl p-4 mb-4">
+          <div className="flex items-start gap-3">
+            <span className="text-2xl">🚨</span>
+            <div>
+              <div className="font-bold text-red-800 text-base mb-1">שגיאה</div>
+              <div className="text-red-700 text-sm leading-relaxed">{error}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="bg-amber-50 border border-amber-400 rounded-xl p-3 mb-4">
+          <div className="font-bold text-amber-800 mb-2 text-sm">⚠ הודעות מערכת:</div>
+          {warnings.map((w,i)=>(
+            <div key={i} className="text-sm text-amber-700 pr-3">• {w}</div>
+          ))}
+        </div>
+      )}
+
+      {schedule && dates.length > 0 && (
+        <div className="bg-white rounded-xl shadow-md overflow-hidden">
+          <div className="px-5 py-4 border-b flex items-center justify-between bg-gray-50">
+            <h2 className="text-lg font-bold text-gray-800">
+              סידור שבועי — {fmtDateFull(dates[0])} עד {fmtDateFull(dates[6])}
+            </h2>
+            <button onClick={doExport}
+              className="bg-emerald-600 text-white px-5 py-2 rounded-lg font-semibold text-sm hover:bg-emerald-700 shadow transition-all">
+              ⬇ ייצוא ל-Word
+            </button>
+          </div>
+
+          <Legend/>
+
+          <div className="p-4">
+            <ScheduleTable
+              groupA={groupA} groupB={groupB}
+              matrix={schedule.matrix} standby={schedule.standby}
+              notes={notes} dates={dates}/>
+          </div>
+
+          <div className="border-t px-5 py-3 bg-gray-50">
+            <div className="text-xs text-gray-500 flex flex-wrap gap-4">
+              {groupA.map((name,i)=>{
+                const days = Array.from({length:7},(_,d)=>schedule.matrix[i][d].value);
+                const work  = days.filter(isWorkShift).length;
+                const nights = days.filter(isNightShift).length;
+                return (
+                  <span key={name} className="bg-white border rounded px-2 py-1">
+                    <strong>{name}</strong>: {work} ימי עבודה, {nights} לילות
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
